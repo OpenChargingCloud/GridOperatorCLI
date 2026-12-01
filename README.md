@@ -111,6 +111,38 @@ operator and report back over OpenADR 3 - over HTTP, the WebSocket port of OpenA
 build of both as well.
 
 
+## Running under systemd
+
+On Linux the grid operator runs as a systemd service without a line of its own: what every node of the family
+does under systemd, [WWCP_Node](https://github.com/OpenChargingCloud/WWCP_Node#running-under-systemd) does for it.
+`--systemd-unit` writes the unit instead of starting the grid operator, and the unit starts it with the rest of the
+command line:
+
+```bash
+dotnet publish GridOperatorCLI --configuration Release --runtime linux-x64 --output /opt/gridoperatorcli
+/opt/gridoperatorcli/GridOperatorCLI --systemd-unit --any --authorize-ssh-key root=/etc/gridoperatorcli/you.pub > /etc/systemd/system/gridoperatorcli.service
+mkdir -p /etc/gridoperatorcli; cp you.pub /etc/gridoperatorcli/
+systemctl daemon-reload
+systemctl enable --now gridoperatorcli
+journalctl -u gridoperatorcli -f
+ssh -p 22358 root@127.0.0.1
+```
+
+Started by systemd there is no prompt: the command line is served over SSH alone. The grid operator tells systemd
+`READY=1` once it listens and `STOPPING=1` when it is to stop (`Type=notify`), feeds the watchdog where the unit
+says `WatchdogSec=`, and writes its log for the journal, each line with its syslog priority. It runs as a user made
+for it (`DynamicUser=yes`) behind `ProtectSystem=strict`, and the unit does not restart exit codes 1 and 2 - a
+grid operator that could not be set up, a port somebody else holds, a command line it refused.
+
+What it keeps below its repository root elsewhere goes into `/var/lib/gridoperatorcli`, kept for the service alone
+(0700) across restarts and updates of the binary: `configuration.json`, the SSH host key, the accounts, and beside
+them `gridOperator/` with the grid operator's keys and `openADR/` with the local controllers and the limits - keep a
+copy of `gridOperator/` from there. Its log files go into `/var/log/gridoperatorcli`. The password of `root` at the
+first start stays out of the journal, in `first-start.txt` in the state directory (0600): read it once with
+`sudo cat`, then delete it. Better: bring your own SSH key with `--authorize-ssh-key`, as above, and no key is made
+up for you.
+
+
 ## Your participation
 
 This software is Open Source under the **Affero GPL 3.0 license**.
