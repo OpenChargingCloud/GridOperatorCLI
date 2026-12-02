@@ -1,7 +1,7 @@
 # Installing GridOperatorCLI as a systemd service
 
 Step by step, from a clone to a grid operator that systemd starts at boot, restarts after a crash and stops
-cleanly. What the node does under systemd - no prompt, `Type=notify`, the journal, its files in the state
+cleanly - and, if you like, with its ports held by systemd. What the node does under systemd - no prompt, `Type=notify`, the journal, its files in the state
 directory - is [WWCP_Node's](https://github.com/OpenChargingCloud/WWCP_Node#running-under-systemd); this page is
 what the grid operator adds to it.
 
@@ -33,7 +33,7 @@ For an ARM machine, `--runtime linux-arm64`. Then put it where the unit looks fo
 ```bash
 sudo install -d /opt/gridoperatorcli
 sudo cp -r publish/. /opt/gridoperatorcli/
-sudo chmod +x /opt/gridoperatorcli/GridOperatorCLI
+sudo chmod +x /opt/gridoperatorcli/cloud.charging.open.GridOperator
 ```
 
 Built on Windows and copied over, the program has lost its executable bit on the way: the `chmod` gives it back.
@@ -77,7 +77,7 @@ At the start systemd hands the directory and everything in it over to the servic
 ## 5. Write the unit
 
 ```bash
-/opt/gridoperatorcli/GridOperatorCLI --systemd-unit --any --authorize-ssh-key root=/etc/gridoperatorcli/you.pub | sudo tee /etc/systemd/system/gridoperatorcli.service
+/opt/gridoperatorcli/cloud.charging.open.GridOperator --systemd-unit --any --authorize-ssh-key root=/etc/gridoperatorcli/you.pub | sudo tee /etc/systemd/system/gridoperatorcli.service
 ```
 
 `--systemd-unit` writes the unit instead of starting the grid operator, and the unit starts it with the rest of
@@ -91,11 +91,49 @@ It runs behind `ProtectSystem=strict`, `ProtectHome=yes`, `PrivateTmp=yes`, `NoN
 capability at all. To have systemd watch it, uncomment `WatchdogSec=30s` in the unit.
 
 
-## 6. Start it
+## 6. Or let systemd hold the ports
+
+Optional, and better: systemd binds the ports, and hands the sockets over when it starts the grid operator (socket
+activation). `--systemd-socket` writes that unit - with the same switches as in step 5:
+
+```bash
+/opt/gridoperatorcli/cloud.charging.open.GridOperator --systemd-socket --any --authorize-ssh-key root=/etc/gridoperatorcli/you.pub | sudo tee /etc/systemd/system/gridoperatorcli.socket
+```
+
+It holds the web interface, 2358, and SSH, 22358 - on every address with `--any`, on 127.0.0.1 without it - and
+names the WebSocket port of OpenADR, 2363, in a line that is commented out: that port is switched off unless
+`configuration.json` switches it on (`"webSocketServer": { "enabled": true }`). Where it does, take the line in:
+
+```bash
+sudo sed -i 's/^#ListenStream=2363/ListenStream=2363/' /etc/systemd/system/gridoperatorcli.socket
+```
+
+The grid operator takes each socket by its port, and the journal says which it took (`The web interface accepts
+on the socket systemd handed over: ...`); a socket no listener takes is warned of. A port that
+`configuration.json` or a switch sets otherwise needs its own `ListenStream=` line. The ports stay bound while the
+grid operator restarts or is updated: a local controller or a browser that connects meanwhile waits rather than
+being refused, and the first one starts it where it is not running.
+
+
+## 7. Start it
+
+With the socket unit:
 
 ```bash
 sudo systemctl daemon-reload
-sudo systemctl enable --now gridoperatorcli
+sudo systemctl enable --now gridoperatorcli.socket gridoperatorcli.service
+```
+
+Without it:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now gridoperatorcli.service
+```
+
+Then:
+
+```bash
 systemctl status gridoperatorcli
 journalctl -u gridoperatorcli -f
 ```
@@ -110,11 +148,16 @@ ssh -p 22358 root@127.0.0.1
 
 From there, as at the prompt: `gridOperator`, `gridConnectionPoints`, `localControllers`, `limits`, `publish`.
 
-Without `--authorize-ssh-key`, `root` gets a password at the first start, kept out of the journal in
-`/var/lib/gridoperatorcli/first-start.txt` (0600): read it once with `sudo cat`, then delete it.
+`root` gets a password at the first start as well - for the web interface, and for SSH where no key was brought -,
+kept out of the journal in `/var/lib/gridoperatorcli/first-start.txt` (0600): read it once, then delete it.
+
+```bash
+sudo cat /var/lib/gridoperatorcli/first-start.txt
+sudo rm /var/lib/gridoperatorcli/first-start.txt
+```
 
 
-## 7. HTTPS
+## 8. HTTPS
 
 `--any` puts the sign-in on the network - the password, the API keys, the session cookie and the client secrets of
 the local controllers. Either a proxy in front of it speaks HTTPS and is named as trusted, or the grid operator
@@ -131,7 +174,7 @@ Where it speaks HTTPS itself, mind that it runs as a user of its own: certbot's 
 (`--import-certificate tlsServerIdentity=<file>`, `"certificate": "store"`), or put the proxy in front.
 
 
-## 8. Keep a copy
+## 9. Keep a copy
 
 ```bash
 sudo tar -czf gridoperatorcli-state.tar.gz -C /var/lib/private gridoperatorcli
@@ -142,7 +185,7 @@ new pair is a new grid operator for everybody it published itself to. Keep the c
 `openADR/` holds the local controllers that may sign in and the limits sent to them.
 
 
-## 9. Update it
+## 10. Update it
 
 ```bash
 git pull
@@ -152,20 +195,31 @@ sudo systemctl stop gridoperatorcli
 sudo rm -rf /opt/gridoperatorcli
 sudo install -d /opt/gridoperatorcli
 sudo cp -r publish/. /opt/gridoperatorcli/
-sudo chmod +x /opt/gridoperatorcli/GridOperatorCLI
+sudo chmod +x /opt/gridoperatorcli/cloud.charging.open.GridOperator
 sudo systemctl start gridoperatorcli
 ```
 
-Everything it keeps stays in the state directory. Write the unit anew (step 5) after an update only where its
-command line changes, or where a newer node writes a different unit; then `sudo systemctl daemon-reload` before
-the start.
+Everything it keeps stays in the state directory; with the socket unit its ports stay bound meanwhile. Write the
+units anew (steps 5 and 6) after an update only where its command line changes, or where a newer node writes
+different units; then `sudo systemctl daemon-reload` before the start.
 
-
-## 10. Remove it
+Some of what it reads it reads again without a restart:
 
 ```bash
-sudo systemctl disable --now gridoperatorcli
-sudo rm /etc/systemd/system/gridoperatorcli.service
+sudo systemctl reload gridoperatorcli
+```
+
+The log file is opened anew (for logrotate), the certificate store is read again and every port shows the
+certificate it is to show now - after `--import-certificate`, say -, and the connections of the local controllers
+are read again. Not `configuration.json`: its ports and addresses are held by the sockets that listen, so a change
+there wants `sudo systemctl restart gridoperatorcli`. The journal says what was read again, and what could not be.
+
+
+## 11. Remove it
+
+```bash
+sudo systemctl disable --now gridoperatorcli.service gridoperatorcli.socket
+sudo rm -f /etc/systemd/system/gridoperatorcli.service /etc/systemd/system/gridoperatorcli.socket
 sudo systemctl daemon-reload
 sudo rm -rf /opt/gridoperatorcli
 ```

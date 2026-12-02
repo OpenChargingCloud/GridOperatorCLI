@@ -116,12 +116,14 @@ build of both as well.
 On Linux the grid operator runs as a systemd service without a line of its own: what every node of the family
 does under systemd, [WWCP_Node](https://github.com/OpenChargingCloud/WWCP_Node#running-under-systemd) does for it.
 `--systemd-unit` writes the unit instead of starting the grid operator, and the unit starts it with the rest of the
-command line. Step by step - building it, saying who the grid operator is before its first start, HTTPS, a copy
-of its keys, updates - in [**docs/systemd.md**](docs/systemd.md); in short:
+command line; `--systemd-socket` writes a `.socket` unit beside it, so that systemd holds the ports and hands them
+over (socket activation), and `systemctl reload` reads the certificates, the connections and the log file anew.
+Step by step - building it, saying who the grid operator is before its first start, the socket unit, HTTPS, a
+copy of its keys, updates - in [**docs/systemd.md**](docs/systemd.md); in short:
 
 ```bash
 dotnet publish GridOperatorCLI --configuration Release --runtime linux-x64 --self-contained --output /opt/gridoperatorcli
-/opt/gridoperatorcli/GridOperatorCLI --systemd-unit --any --authorize-ssh-key root=/etc/gridoperatorcli/you.pub > /etc/systemd/system/gridoperatorcli.service
+/opt/gridoperatorcli/cloud.charging.open.GridOperator --systemd-unit --any --authorize-ssh-key root=/etc/gridoperatorcli/you.pub > /etc/systemd/system/gridoperatorcli.service
 mkdir -p /etc/gridoperatorcli; cp you.pub /etc/gridoperatorcli/
 systemctl daemon-reload
 systemctl enable --now gridoperatorcli

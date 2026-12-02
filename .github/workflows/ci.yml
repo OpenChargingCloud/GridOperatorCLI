@@ -199,7 +199,7 @@ jobs:
         run: |
           set -u
           tmp="$(mktemp -d)"
-          dotnet GridOperatorCLI/bin/Release/net11.0/GridOperatorCLI.dll \
+          dotnet GridOperatorCLI/bin/Release/net11.0/cloud.charging.open.GridOperator.dll \
               --port          18129 \
               --ssh-port      22129 \
               --accounts      "$tmp/accounts" \
@@ -310,7 +310,7 @@ jobs:
       # control: the entry assembly loads, its arguments parse, it exits 0.
       - name: The grid operator runs (Windows)
         if: runner.os == 'Windows'
-        run: dotnet GridOperatorCLI/bin/Release/net11.0/GridOperatorCLI.dll --help
+        run: dotnet GridOperatorCLI/bin/Release/net11.0/cloud.charging.open.GridOperator.dll --help
 
       # The console log answers "did it pass" and almost nothing else. TRX keeps,
       # per test: outcome, duration, error message, stack trace, and the reason
