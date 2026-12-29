@@ -18,7 +18,7 @@
 # that only share the schema - three times, one way each.
 #
 #   GRIDOPERATOR_DLL     cloud.charging.open.GridOperator.dll (default: this repository's Release build)
-#   LOCALCONTROLLER_DLL  LocalControllerCLI.dll (default: ../LocalControllerCLI's Release build)
+#   LOCALCONTROLLER_DLL  cloud.charging.open.LocalController.dll (default: ../LocalControllerCLI's Release build)
 #
 # Ports 18129/22129 for the grid operator and 18130 for its WebSocket port of
 # OpenADR; 18127/22127, 18131/22131 and 18132/22132 for the local controllers -
@@ -32,7 +32,7 @@ set -u
 
 here="$(cd "$(dirname "$0")/.." && pwd)"
 go_dll="${GRIDOPERATOR_DLL:-$here/GridOperatorCLI/bin/Release/net11.0/cloud.charging.open.GridOperator.dll}"
-lc_dll="${LOCALCONTROLLER_DLL:-$here/../LocalControllerCLI/LocalControllerCLI/bin/Release/net11.0/LocalControllerCLI.dll}"
+lc_dll="${LOCALCONTROLLER_DLL:-$here/../LocalControllerCLI/LocalControllerCLI/bin/Release/net11.0/cloud.charging.open.LocalController.dll}"
 
 for dll in "$go_dll" "$lc_dll"; do
     if [ ! -f "$dll" ]; then

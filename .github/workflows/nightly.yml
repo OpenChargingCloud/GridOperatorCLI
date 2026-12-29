@@ -333,7 +333,7 @@ jobs:
         timeout-minutes: 5
         shell: bash
         env:
-          LOCALCONTROLLER_DLL: LocalControllerCLI/LocalControllerCLI/bin/Release/net11.0/LocalControllerCLI.dll
+          LOCALCONTROLLER_DLL: LocalControllerCLI/LocalControllerCLI/bin/Release/net11.0/cloud.charging.open.LocalController.dll
         run: |
           echo "LocalControllerCLI at $(git -C LocalControllerCLI rev-parse HEAD)"
           bash scripts/endToEnd.sh
@@ -383,13 +383,21 @@ jobs:
       #
       # --remote is what makes this a different question from a plain update: it
       # ignores the sha recorded here and takes the tip of the submodule's
-      # remote HEAD, which for all of these is master. Not --recursive: none of
-      # them has submodules of its own.
+      # remote HEAD, which for all of these is master. Not --recursive: the
+      # MetrologicalCBOR.NET that COSE.NET carries as a submodule of its own is
+      # not the one the build takes - Directory.Build.props points it at
+      # libs/MetrologicalCBOR.NET, which moves here like every other.
+      #
+      # The foreach then lays out, inside each moved submodule, the submodules
+      # its tip records, at the shas that tip pins: the checkout above only
+      # knew those of the pinned commits. Not a plain update --init --recursive,
+      # which would put every submodule moved here back to its pin.
       - name: Move every submodule to its tip
         shell: bash
         run: |
           git submodule status | awk '{ print $2, $1 }' > "$RUNNER_TEMP/pinned.txt"
           git submodule update --remote
+          git submodule foreach --quiet 'git submodule update --init --recursive'
           {
             echo '## The submodules at their tips'
             echo

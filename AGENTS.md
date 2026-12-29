@@ -16,7 +16,9 @@ most changes belong in one of the libraries below `libs/`.
 | `libs/WWCP_POI` | POI 3: the grid operator, its grid connection points, change sets |
 | `libs/WWCP_OpenADR` | the data structures of OpenADR 3 |
 | `libs/WWCP_Core`, `Hermod`, `Styx`, `Norn`, `Urdr` | WWCP, networking (HTTP, SSH, DNS, TLS), base library, time (NTP/NTS), time stamps (RFC 3161) |
+| `libs/COSE.NET`, `DCC.NET`, `MetrologicalCBOR.NET`, `TOTP.NET` | what WWCP_POI, WWCP_Core and Hermod need beside them: signatures in CBOR, digital calibration certificates, CBOR, one-time passwords |
 
+- Most submodules have an `AGENTS.md` of their own: read it before you change one.
 - The libraries reference each other as siblings (`..\..\Hermod\...`), so they build only inside a superproject.
 - Everything but `libs/GridOperator` is shared with other nodes (RoamingHubCLI, LocalControllerCLI, ...). A change
   there reaches all of them: keep it general, and put what only a grid operator needs into `libs/GridOperator`.
@@ -92,7 +94,10 @@ Files are checked out with CRLF on Windows. Keep a file's line endings: Git Bash
 ## Dependencies
 
 - TypeScript stays at 6.0.x, and `@types/node` in `libs/WWCP_Node/Frontend` at 24.x, whatever `npm outdated` says.
-- `libs/Styx` keeps its NuGet versions in `Directory.Packages.props`, every other project in its `.csproj`.
+- `libs/Styx`, `COSE.NET`, `DCC.NET`, `MetrologicalCBOR.NET` and `TOTP.NET` keep their NuGet versions in their
+  `Directory.Packages.props`, every other project in its `.csproj`.
+- MetrologicalCBOR.NET is here once: `Directory.Build.props` points COSE.NET at `libs/MetrologicalCBOR.NET`, not at
+  the copy it carries as a submodule of its own.
 
 ## Commits and submodules
 

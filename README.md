@@ -101,6 +101,7 @@ At the prompt, or over SSH on port 22358:
 | `libs/WWCP_OpenADR` | the data structures of OpenADR 3 |
 | `libs/WWCP_Core` | what WWCP_OpenADR is built on |
 | `libs/WWCP_Node`, `Hermod`, `Styx`, `Norn`, `Urdr` | what every node of the family shares |
+| `libs/COSE.NET`, `DCC.NET`, `MetrologicalCBOR.NET`, `TOTP.NET` | what WWCP_POI, WWCP_Core and Hermod are built on: signatures in CBOR, digital calibration certificates, CBOR, one-time passwords |
 
 Every push is built and tested on Windows and in a Debian 13 container by [`ci.yml`](.github/workflows/ci.yml): the
 grid operator's tests, the node's, both web interfaces, and one start that asks the web interface, the JSON API, the
